@@ -293,7 +293,7 @@ def generate_pqc_pdf(scan_results: dict) -> bytes:
     pdf.set_xy(21, y + 46)
     pdf.set_font("Helvetica", "B", 9)
     pdf.set_text_color(94, 234, 212)
-    pdf.cell(168, 6, _ascii("Contact Kashmir Quantum Valley (KQV) to schedule your PQC upgrade."), ln=1)
+    pdf.cell(168, 6, _ascii("Contact: kqvsecurity@gmail.com | Web: https://streamlit.app"), ln=1)
 
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else str(out).encode("latin-1")
