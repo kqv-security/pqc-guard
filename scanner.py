@@ -157,7 +157,7 @@ def _safe_extract_zip(zip_bytes: bytes, destination: Path) -> None:
             if not target_path.is_relative_to(resolved_dest):
                 raise ValueError(f"Unsafe zip member path detected: {member.filename}")
             target_path.parent.mkdir(parents=True, exist_ok=True)
-            with zf.open(member, mode="rb") as src, open(target_path, mode="wb") as dst:
+            with zf.open(member, mode="r") as src, open(target_path, mode="wb") as dst:
                 dst.write(src.read())
 
 
@@ -255,7 +255,6 @@ def _scan_python_ast(source: str, rel_path: str) -> List[Dict[str, Any]]:
                         }
                     )
 
-    # Supplement AST with high-precision regex on lines to catch dynamic/comment/string patterns
     for item in _scan_with_regex(source, rel_path):
         key = (item["file_path"], item["line_number"], item["algorithm"])
         if key not in seen_keys:
@@ -279,7 +278,6 @@ def _scan_with_regex(source: str, rel_path: str) -> List[Dict[str, Any]]:
         matched_algorithms_on_line: set[str] = set()
         for rule in ALGORITHM_RULES:
             if rule.pattern.search(line):
-                # Avoid misclassifying ECDSA as ECC unless explicit ECC/ECDH/curve reference is also present
                 if rule.algorithm == "ECC" and "ECDSA" in matched_algorithms_on_line:
                     if not re.search(r"(?i)(?:\becc\b|\becdh\b|secp|curve25519|x25519|x448|elliptic)", line):
                         continue
@@ -334,7 +332,6 @@ def scan_target(
         with tempfile.TemporaryDirectory(prefix="pqc_guard_") as tmp_dir:
             extract_root = Path(tmp_dir)
             _safe_extract_zip(raw_bytes, extract_root)
-            # If zip contains a single top-level directory, unwrap for cleaner relative paths
             entries = [p for p in extract_root.iterdir() if not p.name.startswith("__MACOSX")]
             scan_root = entries[0] if (len(entries) == 1 and entries[0].is_dir()) else extract_root
             if project_name is None and len(entries) == 1 and entries[0].is_dir():
@@ -380,3 +377,4 @@ def _scan_directory(scan_root: Path, project_name: str) -> Dict[str, Any]:
         "risk_level": risk_level,
         "findings": all_findings,
 }
+            
