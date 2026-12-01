@@ -6,295 +6,296 @@ from typing import Any, Dict, List, Tuple
 from fpdf import FPDF
 
 
-def _ascii(val: Any) -> str:
+def _safe(val: Any) -> str:
     if val is None:
         return ""
     s = str(val)
-    for a, b in [
+    for src, dst in [
         ("\u2014", "-"), ("\u2013", "-"), ("\u2018", "'"), ("\u2019", "'"),
         ("\u201c", '"'), ("\u201d", '"'), ("\u2022", "*"), ("\u2192", "->"),
     ]:
-        s = s.replace(a, b)
+        s = s.replace(src, dst)
     return s.encode("latin-1", errors="replace").decode("latin-1")
 
 
-def _palette(level: str) -> Tuple[Tuple[int, int, int], Tuple[int, int, int]]:
+def _badge_rgb(level: str) -> Tuple[Tuple[int, int, int], Tuple[int, int, int]]:
     u = level.upper()
-    if u == "CRITICAL":
-        return (254, 226, 226), (153, 27, 27)
-    if u == "HIGH":
-        return (255, 237, 213), (154, 52, 18)
+    if u in ("CRITICAL", "HIGH"):
+        return (254, 226, 226), (127, 29, 29)
     if u == "MODERATE":
-        return (254, 249, 195), (133, 77, 14)
-    return (220, 252, 231), (22, 101, 52)
+        return (254, 243, 199), (120, 53, 15)
+    return (209, 250, 229), (6, 78, 59)
 
 
-def _wrap(text: str, width: int) -> List[str]:
-    clean = " ".join(_ascii(text).split())
+def _lines(text: str, width: int) -> List[str]:
+    clean = " ".join(_safe(text).split())
     if not clean:
         return [""]
     out: List[str] = []
     cur = ""
     for word in clean.split(" "):
-        chunks = [word[i : i + width] for i in range(0, len(word), width)] or [""]
-        for ch in chunks:
+        parts = [word[i : i + width] for i in range(0, len(word), width)] or [""]
+        for p in parts:
             if not cur:
-                cur = ch
-            elif len(cur) + 1 + len(ch) <= width:
-                cur = f"{cur} {ch}"
+                cur = p
+            elif len(cur) + 1 + len(p) <= width:
+                cur = f"{cur} {p}"
             else:
                 out.append(cur)
-                cur = ch
+                cur = p
     if cur:
         out.append(cur)
     return out
 
 
-class _ReportPDF(FPDF):
+class _AuditPDF(FPDF):
+    INK = (17, 24, 39)
     NAVY = (15, 23, 42)
     TEAL = (13, 148, 136)
-    SLATE = (71, 85, 105)
-    LIGHT = (248, 250, 252)
-    BORDER = (203, 213, 225)
+    ROW_ALT = (241, 245, 249)
+    LINE = (148, 163, 184)
 
     def __init__(self, project: str) -> None:
         super().__init__(orientation="P", unit="mm", format="A4")
-        self.project = _ascii(project)
+        self.project = _safe(project)
         self.set_auto_page_break(auto=False)
-        self.set_margins(15, 15, 15)
+        self.set_margins(14, 14, 14)
 
     def header(self) -> None:
         self.set_fill_color(*self.NAVY)
         self.rect(0, 0, 210, 12, "F")
         self.set_fill_color(*self.TEAL)
-        self.rect(0, 12, 210, 1, "F")
-        self.set_xy(15, 3)
-        self.set_font("Helvetica", "B", 8)
+        self.rect(0, 12, 210, 1.2, "F")
+        self.set_xy(14, 3)
+        self.set_font("helvetica", "B", 9.0)
         self.set_text_color(255, 255, 255)
-        self.cell(120, 6, _ascii("KASHMIR QUANTUM VALLEY (KQV) | PQC-GUARD SECURITY AUDIT"))
-        self.set_font("Helvetica", "", 8)
-        self.cell(60, 6, _ascii(self.project[:30]), align="R", ln=1)
+        self.cell(122, 6, _safe("KASHMIR QUANTUM VALLEY (KQV) | PQC-GUARD SECURITY AUDIT"))
+        self.set_font("helvetica", "", 9.0)
+        self.cell(60, 6, _safe(self.project[:26]), align="R", ln=1)
 
     def footer(self) -> None:
-        self.set_draw_color(*self.BORDER)
-        self.line(15, 281, 195, 281)
-        self.set_xy(15, 283)
-        self.set_font("Helvetica", "", 8)
-        self.set_text_color(*self.SLATE)
-        self.cell(130, 6, _ascii("Kashmir Quantum Valley - Post-Quantum Compliance"))
-        self.cell(50, 6, _ascii(f"Page {self.page_no()} of 4"), align="R", ln=1)
+        self.set_draw_color(*self.LINE)
+        self.line(14, 281, 196, 281)
+        self.set_xy(14, 283)
+        self.set_font("helvetica", "", 8.5)
+        self.set_text_color(*self.INK)
+        self.cell(145, 6, _safe("Contact: kqvsecurity@gmail.com | Web: https://kqv-pqc-guard.streamlit.app"))
+        self.cell(37, 6, _safe(f"Page {self.page_no()} of 4"), align="R", ln=1)
 
-    def page_head(self, title: str, sub: str) -> float:
+    def sec_head(self, title: str, sub: str) -> float:
         self.add_page()
-        self.set_xy(15, 19)
-        self.set_font("Helvetica", "B", 15)
-        self.set_text_color(*self.NAVY)
-        self.cell(0, 8, _ascii(title), ln=1)
-        self.set_xy(15, 27)
-        self.set_font("Helvetica", "", 9)
-        self.set_text_color(*self.SLATE)
-        self.cell(0, 5, _ascii(sub), ln=1)
-        self.set_draw_color(*self.BORDER)
-        self.line(15, 34, 195, 34)
-        return 39.0
+        self.set_xy(14, 18)
+        self.set_font("helvetica", "B", 15.0)
+        self.set_text_color(*self.INK)
+        self.cell(0, 8, _safe(title), ln=1)
+        self.set_xy(14, 26.5)
+        self.set_font("helvetica", "", 9.5)
+        self.set_text_color(*self.INK)
+        self.cell(0, 5.5, _safe(sub), ln=1)
+        self.set_draw_color(*self.LINE)
+        self.line(14, 33.5, 196, 33.5)
+        return 38.0
 
 
-def generate_pqc_pdf(scan_results: dict) -> bytes:
-    """Generate a 4-page executive PQC compliance report PDF from scanner output."""
-    project = _ascii(scan_results.get("project_name") or "Codebase")
-    files_scanned = int(scan_results.get("total_files_scanned") or 0)
-    score = max(0, min(100, int(scan_results.get("risk_score") if scan_results.get("risk_score") is not None else 100)))
-    level = _ascii(str(scan_results.get("risk_level") or "LOW").upper())
-    findings: List[Dict[str, Any]] = list(scan_results.get("findings") or [])
-    status = "NON-COMPLIANT" if findings else "COMPLIANT"
+def generate_pdf_report(scan_result: dict) -> bytes:
+    """Render a 4-page executive PQC compliance PDF report and return raw PDF bytes."""
+    project = _safe(scan_result.get("project_name") or "Codebase")
+    scanned = int(scan_result.get("files_scanned") or 0)
+    total_hits = int(scan_result.get("total_findings") or 0)
+    score = max(0, min(100, int(scan_result.get("risk_score") if scan_result.get("risk_score") is not None else 100)))
+    level = _safe(str(scan_result.get("risk_level") or "LOW").upper())
+    findings: List[Dict[str, Any]] = list(scan_result.get("findings") or [])
+    comp = "NON-COMPLIANT" if total_hits > 0 else "COMPLIANT"
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
-    pdf = _ReportPDF(project)
+    pdf = _AuditPDF(project)
 
     # Page 1: Executive Summary & Risk Score
-    y = pdf.page_head("Executive Summary", "Post-Quantum Cryptography Readiness & HNDL Risk Overview")
-    pdf.set_fill_color(*pdf.LIGHT)
-    pdf.set_draw_color(*pdf.BORDER)
-    pdf.rect(15, y, 115, 42, "DF")
+    y = pdf.sec_head("Executive Summary", "Post-Quantum Readiness & Harvest Now, Decrypt Later Risk")
+    pdf.set_fill_color(248, 250, 252)
+    pdf.set_draw_color(*pdf.LINE)
+    pdf.rect(14, y, 118, 44, "DF")
     for idx, (k, v) in enumerate([
-        ("Project:", project[:44]),
-        ("Scan Date:", stamp),
-        ("Files Scanned:", str(files_scanned)),
-        ("Findings:", str(len(findings))),
+        ("Project:", project[:38]),
+        ("Date (UTC):", stamp),
+        ("Files Scanned:", str(scanned)),
+        ("Total Findings:", str(total_hits)),
     ]):
-        pdf.set_xy(19, y + 3.5 + idx * 9)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.set_text_color(*pdf.SLATE)
-        pdf.cell(32, 7, _ascii(k))
-        pdf.set_font("Helvetica", "", 9)
-        pdf.set_text_color(*pdf.NAVY)
-        pdf.cell(78, 7, _ascii(v), ln=1)
+        pdf.set_xy(18, y + 3.5 + idx * 9.8)
+        pdf.set_font("helvetica", "B", 9.5)
+        pdf.set_text_color(*pdf.INK)
+        pdf.cell(34, 7, _safe(k))
+        pdf.set_font("helvetica", "", 9.5)
+        pdf.cell(80, 7, _safe(v), ln=1)
 
-    fill_rgb, fg_rgb = _palette(level)
-    pdf.set_fill_color(*fill_rgb)
-    pdf.set_draw_color(*fg_rgb)
-    pdf.rect(135, y, 60, 42, "DF")
-    pdf.set_xy(135, y + 4)
-    pdf.set_font("Helvetica", "B", 8)
-    pdf.set_text_color(*fg_rgb)
-    pdf.cell(60, 5, _ascii("RISK SCORE"), align="C", ln=1)
-    pdf.set_xy(135, y + 12)
-    pdf.set_font("Helvetica", "B", 19)
-    pdf.cell(60, 11, _ascii(f"{score}/100"), align="C", ln=1)
-    pdf.set_xy(135, y + 26)
-    pdf.set_font("Helvetica", "B", 9.5)
-    pdf.cell(60, 6, _ascii(level), align="C", ln=1)
+    b_fill, b_fg = _badge_rgb(level)
+    pdf.set_fill_color(*b_fill)
+    pdf.set_draw_color(*b_fg)
+    pdf.rect(137, y, 59, 44, "DF")
+    pdf.set_xy(137, y + 4)
+    pdf.set_font("helvetica", "B", 9.5)
+    pdf.set_text_color(*b_fg)
+    pdf.cell(59, 6, _safe("RISK SCORE"), align="C", ln=1)
+    pdf.set_xy(137, y + 12)
+    pdf.set_font("helvetica", "B", 18.0)
+    pdf.cell(59, 12, _safe(f"{score}/100"), align="C", ln=1)
+    pdf.set_xy(137, y + 28)
+    pdf.set_font("helvetica", "B", 10.5)
+    pdf.cell(59, 8, _safe(level), align="C", ln=1)
 
-    y += 48
-    st_fill, st_fg = _palette("CRITICAL" if status == "NON-COMPLIANT" else "LOW")
-    pdf.set_fill_color(*st_fill)
-    pdf.set_draw_color(*st_fg)
-    pdf.rect(15, y, 180, 13, "DF")
-    pdf.set_xy(19, y + 3.5)
-    pdf.set_font("Helvetica", "B", 9.5)
-    pdf.set_text_color(*st_fg)
-    pdf.cell(172, 6, _ascii(f"NIST COMPLIANCE STATUS: {status}"), ln=1)
+    y += 50
+    c_fill, c_fg = _badge_rgb("CRITICAL" if comp == "NON-COMPLIANT" else "LOW")
+    pdf.set_fill_color(*c_fill)
+    pdf.set_draw_color(*c_fg)
+    pdf.rect(14, y, 182, 14, "DF")
+    pdf.set_xy(18, y + 3.5)
+    pdf.set_font("helvetica", "B", 10.0)
+    pdf.set_text_color(*c_fg)
+    pdf.cell(174, 7, _safe(f"COMPLIANCE STATUS: {comp}"), ln=1)
 
-    y += 20
-    pdf.set_xy(15, y)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.set_text_color(*pdf.NAVY)
-    pdf.cell(0, 6, _ascii("Harvest Now, Decrypt Later (HNDL) Threat Brief"), ln=1)
+    y += 22
+    pdf.set_xy(14, y)
+    pdf.set_font("helvetica", "B", 11.5)
+    pdf.set_text_color(*pdf.INK)
+    pdf.cell(0, 7, _safe("Harvest Now, Decrypt Later (HNDL) Threat Brief"), ln=1)
     y += 8
-    brief = (
-        "Adversaries harvest encrypted data today to decrypt later once quantum computers mature. "
-        "Shor's algorithm threatens RSA, ECC, ECDSA, DSA, and Diffie-Hellman, while MD5 and SHA-1 "
-        "suffer from collision weaknesses. Migrating to NIST post-quantum cryptography protects "
-        "long-lived enterprise secrets and active production systems."
+    hndl = (
+        "Threat actors collect encrypted archives and traffic today to decrypt them later once "
+        "quantum computers reach cryptographic scale. Shor's algorithm breaks RSA, ECC, ECDSA, DSA, "
+        "and Diffie-Hellman, while MD5 and SHA-1 suffer practical collision flaws. Transitioning to "
+        "NIST post-quantum standards protects sensitive data across its full lifecycle."
     )
-    pdf.set_font("Helvetica", "", 9.2)
-    pdf.set_text_color(*pdf.SLATE)
-    for line in _wrap(brief, 94):
-        pdf.set_xy(15, y)
-        pdf.cell(0, 5, _ascii(line), ln=1)
-        y += 5
+    pdf.set_font("helvetica", "", 9.5)
+    pdf.set_text_color(*pdf.INK)
+    for line in _lines(hndl, 86):
+        pdf.set_xy(14, y)
+        pdf.cell(0, 5.5, _safe(line), ln=1)
+        y += 5.5
 
-    # Page 2: Vulnerability Table
-    y = pdf.page_head("Detailed Vulnerability Breakdown", f"{len(findings)} finding(s) across {files_scanned} file(s)")
-    cols = (64.0, 34.0, 22.0, 60.0)
+    # Page 2: Detailed Vulnerability Breakdown Table
+    y = pdf.sec_head("Detailed Vulnerability Breakdown", f"Showing up to 28 of {len(findings)} finding(s)")
+    cols = (64.0, 30.0, 24.0, 64.0)
     pdf.set_fill_color(*pdf.NAVY)
-    pdf.rect(15, y, 180, 7.5, "F")
-    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.rect(14, y, 182, 8.0, "F")
+    pdf.set_font("helvetica", "B", 9.0)
     pdf.set_text_color(255, 255, 255)
-    cx = 15.0
-    for w, h_txt in zip(cols, ("File & Line", "Algorithm", "Severity", "Risk Impact")):
+    cx = 14.0
+    for w, hdr in zip(cols, ("File & Line", "Algorithm", "Severity", "NIST Replacement")):
         pdf.set_xy(cx + 1.5, y + 1.5)
-        pdf.cell(w - 3, 4.5, _ascii(h_txt))
+        pdf.cell(w - 3, 5, _safe(hdr))
         cx += w
-    y += 7.5
+    y += 8.0
 
     if not findings:
-        pdf.set_xy(15, y + 5)
-        pdf.set_font("Helvetica", "", 9.5)
-        pdf.set_text_color(*pdf.NAVY)
-        pdf.cell(0, 6, _ascii("No quantum-vulnerable algorithms detected in scanned files."), ln=1)
+        pdf.set_xy(14, y + 6)
+        pdf.set_font("helvetica", "", 10.0)
+        pdf.set_text_color(*pdf.INK)
+        pdf.cell(0, 7, _safe("No quantum-vulnerable cryptographic findings detected."), ln=1)
     else:
-        for idx, item in enumerate(findings):
-            loc = f"{item.get('file_path', '')}:{item.get('line_number', '')}"
+        shown = findings[:28]
+        for idx, item in enumerate(shown):
+            loc = f"{item.get('file', '')}:{item.get('line', '')}"
             algo = str(item.get("algorithm") or "")
             sev = str(item.get("severity") or "HIGH").upper()
-            impact = str(item.get("description") or item.get("nist_replacement") or "")
-            l1, l2, l4 = _wrap(loc, 34), _wrap(algo, 17), _wrap(impact, 33)
-            rh = max(7.0, max(len(l1), len(l2), len(l4)) * 4.2 + 2.0)
+            repl = str(item.get("nist_replacement") or "")
+            c1, c2, c4 = _lines(loc, 30), _lines(algo, 13), _lines(repl, 30)
+            rh = max(7.0, max(len(c1), len(c2), len(c4)) * 4.8 + 2.2)
             if y + rh > 274.0:
                 break
             if idx % 2 == 1:
-                pdf.set_fill_color(*pdf.LIGHT)
-                pdf.rect(15, y, 180, rh, "F")
-            pdf.set_draw_color(*pdf.BORDER)
-            pdf.rect(15, y, 180, rh, "D")
-            pdf.set_font("Helvetica", "", 8)
-            pdf.set_text_color(*pdf.NAVY)
-            for i, t in enumerate(l1):
-                pdf.set_xy(16.5, y + 1.2 + i * 4.2)
-                pdf.cell(cols[0] - 3, 4, _ascii(t))
-            pdf.set_font("Helvetica", "B", 8)
-            for i, t in enumerate(l2):
-                pdf.set_xy(80.5, y + 1.2 + i * 4.2)
-                pdf.cell(cols[1] - 3, 4, _ascii(t))
-            _, s_fg = _palette(sev)
+                pdf.set_fill_color(*pdf.ROW_ALT)
+                pdf.rect(14, y, 182, rh, "F")
+            pdf.set_draw_color(*pdf.LINE)
+            pdf.rect(14, y, 182, rh, "D")
+            pdf.set_font("helvetica", "", 9.0)
+            pdf.set_text_color(*pdf.INK)
+            for i, t in enumerate(c1):
+                pdf.set_xy(15.5, y + 1.3 + i * 4.8)
+                pdf.cell(cols[0] - 3, 4.5, _safe(t))
+            pdf.set_font("helvetica", "B", 9.0)
+            for i, t in enumerate(c2):
+                pdf.set_xy(79.5, y + 1.3 + i * 4.8)
+                pdf.cell(cols[1] - 3, 4.5, _safe(t))
+            _, s_fg = _badge_rgb(sev)
             pdf.set_text_color(*s_fg)
-            pdf.set_xy(114.5, y + 1.2)
-            pdf.cell(cols[2] - 3, 4, _ascii(sev))
-            pdf.set_font("Helvetica", "", 8)
-            pdf.set_text_color(*pdf.SLATE)
-            for i, t in enumerate(l4):
-                pdf.set_xy(136.5, y + 1.2 + i * 4.2)
-                pdf.cell(cols[3] - 3, 4, _ascii(t))
+            pdf.set_xy(109.5, y + 1.3)
+            pdf.cell(cols[2] - 3, 4.5, _safe(sev))
+            pdf.set_font("helvetica", "", 9.0)
+            pdf.set_text_color(*pdf.INK)
+            for i, t in enumerate(c4):
+                pdf.set_xy(133.5, y + 1.3 + i * 4.8)
+                pdf.cell(cols[3] - 3, 4.5, _safe(t))
             y += rh
+        if len(findings) > len(shown):
+            pdf.set_xy(14, min(y + 2, 275.0))
+            pdf.set_font("helvetica", "B", 9.0)
+            pdf.set_text_color(*pdf.INK)
+            pdf.cell(0, 5, _safe(f"Summary note: {len(findings) - len(shown)} additional finding(s) omitted."), ln=1)
 
-    # Page 3: NIST PQC Replacements
-    y = pdf.page_head("NIST Post-Quantum Remediation Guide", "Target Cryptographic Standards for Migration")
-    guides = [
-        ("RSA, ECC, Diffie-Hellman -> ML-KEM / Kyber-768 (FIPS 203)",
-         "Replace key encapsulation and key exchange with ML-KEM / Kyber-768 (or approved hybrid PQ/T exchanges) to defeat quantum decryption."),
-        ("ECDSA, DSA -> ML-DSA / Dilithium-3 (FIPS 204)",
-         "Replace digital signature and authentication schemes with ML-DSA / Dilithium-3 (or SLH-DSA / FIPS 205) for quantum-resilient signing."),
-        ("MD5, SHA-1 -> SHA-3 / Argon2id (FIPS 202 & Modern KDFs)",
-         "Eliminate broken MD5 and SHA-1 hashes; use SHA-3 (or SHA-256/512) for digests and Argon2id for password hashing."),
+    # Page 3: NIST Post-Quantum Replacement Matrix
+    y = pdf.sec_head("NIST Post-Quantum Replacement Matrix", "Standardized Algorithms for PQC Migration")
+    matrix = [
+        ("ML-KEM-768 (FIPS 203)", "Replaces RSA, ECC, and Diffie-Hellman for quantum-safe key encapsulation."),
+        ("ML-DSA-65 (FIPS 204)", "Replaces ECDSA, DSA, and legacy RSA signing with lattice-based signatures."),
+        ("SLH-DSA (FIPS 205)", "Stateless hash-based digital signatures for high-assurance signing workloads."),
+        ("SHA-3-256 (FIPS 202)", "Replaces broken MD5 and SHA-1 digests; pair with Argon2id for passwords."),
     ]
-    for title, desc in guides:
-        pdf.set_fill_color(*pdf.LIGHT)
-        pdf.set_draw_color(*pdf.BORDER)
-        pdf.rect(15, y, 180, 28, "DF")
+    for std_name, std_desc in matrix:
+        pdf.set_fill_color(248, 250, 252)
+        pdf.set_draw_color(*pdf.LINE)
+        pdf.rect(14, y, 182, 24, "DF")
         pdf.set_fill_color(*pdf.TEAL)
-        pdf.rect(15, y, 2.5, 28, "F")
-        pdf.set_xy(20, y + 3)
-        pdf.set_font("Helvetica", "B", 9.5)
-        pdf.set_text_color(*pdf.NAVY)
-        pdf.cell(170, 5.5, _ascii(title), ln=1)
-        pdf.set_font("Helvetica", "", 8.8)
-        pdf.set_text_color(*pdf.SLATE)
-        for i, line in enumerate(_wrap(desc, 90)):
-            pdf.set_xy(20, y + 10 + i * 4.6)
-            pdf.cell(170, 4.5, _ascii(line), ln=1)
-        y += 34
+        pdf.rect(14, y, 3.0, 24, "F")
+        pdf.set_xy(19, y + 2.5)
+        pdf.set_font("helvetica", "B", 10.0)
+        pdf.set_text_color(*pdf.INK)
+        pdf.cell(174, 6, _safe(std_name), ln=1)
+        pdf.set_font("helvetica", "", 9.5)
+        for i, line in enumerate(_lines(std_desc, 84)):
+            pdf.set_xy(19, y + 9.5 + i * 5.2)
+            pdf.cell(174, 5, _safe(line), ln=1)
+        y += 29
 
-    # Page 4: Action Roadmap & Kashmir Quantum Valley CTA
-    y = pdf.page_head("Action Roadmap & Enterprise Upgrade", "3-Phase Migration Plan & Kashmir Quantum Valley Advisory")
+    # Page 4: 3-Phase Roadmap & KQV Enterprise Audit CTA
+    y = pdf.sec_head("Action Roadmap & Enterprise Audit", "3-Phase Quantum Migration Plan & KQV Advisory")
     phases = [
-        ("Phase 1 (Days 1-30): Inventory & Triage", "[ ] Catalog vulnerable keys/hashes and prioritize high-risk endpoints."),
-        ("Phase 2 (Days 31-90): PQC Refactoring", "[ ] Adopt ML-KEM / Kyber-768, ML-DSA / Dilithium-3, SHA-3, and Argon2id."),
-        ("Phase 3 (Days 91-180): Cutover & Audit", "[ ] Retire legacy primitives, re-scan with PQC-Guard, and enforce CI policy."),
+        ("Immediate (0-30 Days)", "Build a cryptographic inventory and block new MD5, SHA-1, and legacy key usage."),
+        ("Short-Term (30-90 Days)", "Pilot ML-KEM-768 and ML-DSA-65 or hybrid PQC in staging and key services."),
+        ("Long-Term (90-180 Days)", "Retire legacy keys, re-scan repositories with PQC-Guard, and enforce CI gates."),
     ]
-    for p_title, p_step in phases:
-        pdf.set_xy(15, y)
-        pdf.set_font("Helvetica", "B", 9.8)
-        pdf.set_text_color(*pdf.NAVY)
-        pdf.cell(0, 5.5, _ascii(p_title), ln=1)
-        pdf.set_xy(19, y + 6)
-        pdf.set_font("Helvetica", "", 8.8)
-        pdf.set_text_color(*pdf.SLATE)
-        pdf.cell(0, 5, _ascii(p_step), ln=1)
-        y += 15
+    for p_title, p_desc in phases:
+        pdf.set_xy(14, y)
+        pdf.set_font("helvetica", "B", 10.0)
+        pdf.set_text_color(*pdf.INK)
+        pdf.cell(0, 6, _safe(p_title), ln=1)
+        pdf.set_font("helvetica", "", 9.5)
+        for i, line in enumerate(_lines(p_desc, 84)):
+            pdf.set_xy(18, y + 6.5 + i * 5.0)
+            pdf.cell(176, 5, _safe(line), ln=1)
+        y += 19
 
-    y = max(y + 6, 195.0)
+    y = max(y + 6, 188.0)
     pdf.set_fill_color(*pdf.NAVY)
     pdf.set_draw_color(*pdf.TEAL)
-    pdf.rect(15, y, 180, 62, "DF")
-    pdf.set_xy(21, y + 6)
-    pdf.set_font("Helvetica", "B", 12)
+    pdf.rect(14, y, 182, 62, "DF")
+    pdf.set_xy(20, y + 6)
+    pdf.set_font("helvetica", "B", 12.0)
     pdf.set_text_color(255, 255, 255)
-    pdf.cell(168, 7, _ascii("Full Codebase Auto-Remediation & Compliance Certification"), ln=1)
+    pdf.cell(170, 7, _safe("Kashmir Quantum Valley (KQV) Enterprise PQC Audit"), ln=1)
     cta = (
-        "Book a tailored PQC migration engagement with Kashmir Quantum Valley (KQV) for "
-        "automated code refactoring, hybrid PQC deployment, and formal compliance verification."
+        "Request an assisted codebase remediation review, hybrid PQC architecture blueprint, "
+        "and compliance readiness sign-off from the Kashmir Quantum Valley security team."
     )
-    pdf.set_font("Helvetica", "", 9)
-    pdf.set_text_color(226, 232, 240)
-    for i, line in enumerate(_wrap(cta, 88)):
-        pdf.set_xy(21, y + 16 + i * 5)
-        pdf.cell(168, 5, _ascii(line), ln=1)
-    pdf.set_xy(21, y + 46)
-    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_font("helvetica", "", 9.5)
+    pdf.set_text_color(241, 245, 249)
+    for i, line in enumerate(_lines(cta, 82)):
+        pdf.set_xy(20, y + 16 + i * 5.2)
+        pdf.cell(170, 5, _safe(line), ln=1)
+    pdf.set_xy(20, y + 45)
+    pdf.set_font("helvetica", "B", 9.5)
     pdf.set_text_color(94, 234, 212)
-    pdf.cell(168, 6, _ascii("Contact: kqvsecurity@gmail.com | Web: https://streamlit.app"), ln=1)
+    pdf.cell(170, 6, _safe("Start your enterprise migration assessment with KQV today."), ln=1)
 
-    out = pdf.output()
-    return bytes(out) if isinstance(out, (bytes, bytearray)) else str(out).encode("latin-1")
-        
+    raw = pdf.output()
+    return bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("latin-1")
+
